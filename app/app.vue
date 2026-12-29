@@ -14,7 +14,9 @@ const isLoading = computed(
 )
 
 function onSubmit() {
+  // 空白内容去除后不能发送
   const text = input.value.trim()
+  // 发送成功后清空输入框
   if (!text || isLoading.value) return
   sendMessage({ text })
   input.value = ''
@@ -23,7 +25,7 @@ function onSubmit() {
 function textOf(msg: { parts: Array<{ type: string; text?: string }> }) {
   if (!Array.isArray(msg.parts)) return ''
   return msg.parts
-    .filter((p) => p.type === 'text')
+    .filter((p) => p.type === 'text') // 先处理文本部分
     .map((p) => p.text ?? '')
     .join('')
 }
@@ -40,8 +42,8 @@ function textOf(msg: { parts: Array<{ type: string; text?: string }> }) {
       <div v-if="messages.length === 0" class="empty">
         试着问点什么,比如「用一句话介绍 Nuxt 4」
       </div>
-
-      <div v-for="m in messages" :key="m.id" class="msg" :class="m.role">
+      <!-- 用户消息与 AI 消息在视觉上区分 -->
+      <div v-for="m in messages" :key="m.id" class="msg" :class="m.role">   <!-- 使用稳定的消息 ID 作为列表 key -->
         <div class="bubble">
           <span class="role">{{ m.role === 'user' ? '你' : 'Kimi' }}</span>
           <span class="text">{{ textOf(m) }}</span>

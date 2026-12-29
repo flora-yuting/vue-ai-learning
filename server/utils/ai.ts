@@ -6,7 +6,7 @@ function getProvider() {
   if (cachedProvider) return cachedProvider
 
   const config = useRuntimeConfig()
-
+  // 检查服务端模型密钥是否存在
   if (!config.jsbjApiKey || config.jsbjApiKey === 'sk-请替换为你的key') {
     throw createError({
       statusCode: 500,
@@ -14,7 +14,7 @@ function getProvider() {
         'NUXT_JSBJ_API_KEY 未配置。请在 .env 中填入真实 key,详见 .env.example',
     })
   }
-
+  // 用所选 Provider 创建模型引用
   cachedProvider = createOpenAICompatible({
     name: 'jsbj',
     baseURL: config.jsbjBaseUrl,
