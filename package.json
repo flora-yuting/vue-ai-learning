@@ -10,6 +10,7 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "^3.0.112",
     "@ai-sdk/vue": "^4.0.211",
     "ai": "^7.1.21",
     "nuxt": "^4.7.1",
