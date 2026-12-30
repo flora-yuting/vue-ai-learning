@@ -3,15 +3,15 @@ import { useChat } from '@ai-sdk/vue'
 import { DefaultChatTransport } from 'ai'
 import { computed, ref } from 'vue'
 
-const { messages, status, error, sendMessage, stop } = useChat({
+const { messages, status, error, sendMessage, regenerate, stop } = useChat({
   transport: new DefaultChatTransport({ api: '/api/chat' }),
 })
 
 const input = ref('')
 
 const isLoading = computed(
-  // submitted 已发送，正在等待响应，可显示等待状态；streaming 正在接收生成内容，可显示停止按钮；ready：正常空闲，可以发送下一条消息；error：显示友好错误和重试入口
-  () => status.value === 'streaming' || status.value === 'submitted',
+  // submitted：已发送，正在等待响应；streaming：正在接收生成内容。
+  () => status.value === 'submitted' || status.value === 'streaming',
 )
 
 function onSubmit() {
@@ -19,19 +19,26 @@ function onSubmit() {
   const text = input.value.trim()
   if (!text || isLoading.value) return
   sendMessage({ text })
-  // 发送成功后清空输入框
+  // 发起请求后清空输入框
   input.value = ''
 }
 
-// 等当前请求彻底中止、状态回到 ready，避免紧接着发送下一条被 SDK 忽略。
+// 等当前请求彻底中止、状态回到 ready，再允许下一条消息。
 async function onStop() {
   await stop()
+}
+
+async function onRetry() {
+  // 只在出错且有历史消息时发起重试，避免重复发送或发送空请求。
+  if (status.value !== 'error' || messages.value.length === 0) return
+  // SDK 会移除最后一条未完成的 assistant 作答，再生成一次。
+  await regenerate()
 }
 
 function textOf(msg: { parts: Array<{ type: string; text?: string }> }) {
   if (!Array.isArray(msg.parts)) return ''
   return msg.parts
-    .filter((p) => p.type === 'text') // 先处理文本部分
+    .filter((p) => p.type === 'text')
     .map((p) => p.text ?? '')
     .join('')
 }
@@ -46,17 +53,29 @@ function textOf(msg: { parts: Array<{ type: string; text?: string }> }) {
 
     <main class="chat">
       <div v-if="messages.length === 0" class="empty">
-        试着问点什么,比如「用一句话介绍 Nuxt 4」
+        试着问点什么，比如「用一句话介绍 Nuxt 4」
       </div>
-      <!-- 用户消息与 AI 消息在视觉上区分 -->
-      <div v-for="m in messages" :key="m.id" class="msg" :class="m.role">   <!-- 使用稳定的消息 ID 作为列表 key -->
+
+      <!-- 用户消息与 AI 消息在视觉上区分。 -->
+      <div v-for="m in messages" :key="m.id" class="msg" :class="m.role">
         <div class="bubble">
           <span class="role">{{ m.role === 'user' ? '你' : 'Kimi' }}</span>
           <span class="text">{{ textOf(m) }}</span>
         </div>
       </div>
 
-      <div v-if="error" class="error">出错:{{ error.message }}</div>
+      <!-- 只展示通用提示，不向用户透传 error.message 供应商详情。 -->
+      <div v-if="error" class="error" role="alert">
+        <span>生成失败，请稍后重试。</span>
+        <button
+          v-if="status === 'error' && messages.length > 0"
+          type="button"
+          class="retry"
+          @click="onRetry"
+        >
+          重试
+        </button>
+      </div>
     </main>
 
     <form class="composer" @submit.prevent="onSubmit">
@@ -68,20 +87,10 @@ function textOf(msg: { parts: Array<{ type: string; text?: string }> }) {
         :disabled="isLoading"
         autofocus
       />
-      <button
-        v-if="isLoading"
-        type="button"
-        class="stop"
-        @click="onStop"
-      >
+      <button v-if="isLoading" type="button" class="stop" @click="onStop">
         停止
       </button>
-      <button
-        v-else
-        type="submit"
-        class="send"
-        :disabled="!input.trim()"
-      >
+      <button v-else type="submit" class="send" :disabled="!input.trim()">
         发送
       </button>
     </form>
@@ -154,11 +163,25 @@ html, body {
 }
 
 .error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
   color: #c0392b;
   background: #fdecea;
   padding: 10px 14px;
   border-radius: 8px;
   font-size: 13px;
+}
+
+.retry {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border: 1px solid #c0392b;
+  border-radius: 6px;
+  color: #c0392b;
+  background: #fff;
+  cursor: pointer;
 }
 
 .composer {

@@ -10,8 +10,9 @@ function getProvider() {
   if (!config.jsbjApiKey || config.jsbjApiKey === 'sk-请替换为你的key') {
     throw createError({
       statusCode: 500,
-      statusMessage:
-        'NUXT_JSBJ_API_KEY 未配置。请在 .env 中填入真实 key,详见 .env.example',
+      statusMessage: 'Internal Server Error',
+      // 仅供服务端日志和开发者排查；不进入通用错误提示。
+      message: 'NUXT_JSBJ_API_KEY 未配置，请在 .env 中填写密钥。',
     })
   }
   // 用所选 Provider 创建模型引用
