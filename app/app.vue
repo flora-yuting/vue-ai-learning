@@ -3,23 +3,29 @@ import { useChat } from '@ai-sdk/vue'
 import { DefaultChatTransport } from 'ai'
 import { computed, ref } from 'vue'
 
-const { messages, status, error, sendMessage } = useChat({
+const { messages, status, error, sendMessage, stop } = useChat({
   transport: new DefaultChatTransport({ api: '/api/chat' }),
 })
 
 const input = ref('')
 
 const isLoading = computed(
+  // submitted 已发送，正在等待响应，可显示等待状态；streaming 正在接收生成内容，可显示停止按钮；ready：正常空闲，可以发送下一条消息；error：显示友好错误和重试入口
   () => status.value === 'streaming' || status.value === 'submitted',
 )
 
 function onSubmit() {
   // 空白内容去除后不能发送
   const text = input.value.trim()
-  // 发送成功后清空输入框
   if (!text || isLoading.value) return
   sendMessage({ text })
+  // 发送成功后清空输入框
   input.value = ''
+}
+
+// 等当前请求彻底中止、状态回到 ready，避免紧接着发送下一条被 SDK 忽略。
+async function onStop() {
+  await stop()
 }
 
 function textOf(msg: { parts: Array<{ type: string; text?: string }> }) {
@@ -62,8 +68,21 @@ function textOf(msg: { parts: Array<{ type: string; text?: string }> }) {
         :disabled="isLoading"
         autofocus
       />
-      <button type="submit" class="send" :disabled="isLoading || !input.trim()">
-        {{ isLoading ? '进行中…' : '发送' }}
+      <button
+        v-if="isLoading"
+        type="button"
+        class="stop"
+        @click="onStop"
+      >
+        停止
+      </button>
+      <button
+        v-else
+        type="submit"
+        class="send"
+        :disabled="!input.trim()"
+      >
+        发送
       </button>
     </form>
   </div>
@@ -169,7 +188,8 @@ html, body {
   border-color: #0b76ef;
 }
 
-.send {
+.send,
+.stop {
   padding: 0 18px;
   border: none;
   background: #0b76ef;
@@ -177,6 +197,11 @@ html, body {
   border-radius: 8px;
   font-size: 14px;
   cursor: pointer;
+}
+
+.stop {
+  background: #d64b4b;
+  flex-shrink: 0;
 }
 
 .send:disabled {
