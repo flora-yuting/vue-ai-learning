@@ -60,7 +60,9 @@ function textOf(msg: { parts: Array<{ type: string; text?: string }> }) {
       <div v-for="m in messages" :key="m.id" class="msg" :class="m.role">
         <div class="bubble">
           <span class="role">{{ m.role === 'user' ? '你' : 'Kimi' }}</span>
-          <span class="text">{{ textOf(m) }}</span>
+          <!-- 用户输入保留文本插值，模型输出才走 Markdown + 清理。 -->
+          <MarkdownContent v-if="m.role === 'assistant'" :content="textOf(m)" />
+          <span v-if="m.role === 'user'" class="text">{{ textOf(m) }}</span>
         </div>
       </div>
 
